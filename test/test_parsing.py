@@ -525,7 +525,15 @@ class TestParser(unittest.TestCase):
         path2 = Path(Move(-3.4e+38 +  3.4e+38j), Line(-3.4e+38 + 3.4e+38j, -3.4e-38 + 3.4e-38j))
         self.assertEqual(path1, path2)
 
+    def test_trailing_decimal_point(self):
+        """SVG 1.1 permits a decimal point after the last digit."""
+        for data in ("M0. .1", "M0..1", "M0.,.1"):
+            with self.subTest(data=data):
+                self.assertEqual(Path(data), Path(Move(0.1j)))
+        self.assertEqual(Path("M1.5.2L-3.e1+4."), Path("M1.5,0.2L-30,4"))
+
     def test_errors(self):
+        self.assertRaises(ValueError, Path, "M1 .")
         self.assertRaises(ValueError, Path, 'M 100 100 L 200 200 Z 100 200')
 
     def test_non_path(self):

@@ -165,6 +165,8 @@ PATTERN_WS = r"[\s\t\n]*"
 PATTERN_COMMA = r"(?:\s*,\s*|\s+|(?=-))"
 PATTERN_COMMAWSP = r"[ ,\t\n\x09\x0A\x0C\x0D]+"
 PATTERN_FLOAT = r"[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?"
+# SVG 1.1 path data allows a trailing decimal point, as in "M0..1".
+PATTERN_PATH_NUMBER = r"[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
 PATTERN_LENGTH_UNITS = "cm|mm|Q|in|pt|pc|px|em|cx|ch|rem|vw|vh|vmin|vmax"
 PATTERN_ANGLE_UNITS = "deg|grad|rad|turn"
 PATTERN_TIME_UNITS = "s|ms"
@@ -251,7 +253,11 @@ REGEX_CSS_FONT_FAMILY = re.compile(
 
 svg_parse = [("COMMAND", r"[MmZzLlHhVvCcSsQqTtAa]"), ("SKIP", PATTERN_COMMAWSP)]
 svg_re = re.compile("|".join("(?P<%s>%s)" % pair for pair in svg_parse))
-num_parse = [("FLOAT", PATTERN_FLOAT), ("CLOSE", r"[Zz]"), ("SKIP", PATTERN_COMMAWSP)]
+num_parse = [
+    ("FLOAT", PATTERN_PATH_NUMBER),
+    ("CLOSE", r"[Zz]"),
+    ("SKIP", PATTERN_COMMAWSP),
+]
 num_re = re.compile("|".join("(?P<%s>%s)" % pair for pair in num_parse))
 flag_parse = [("FLAG", r"[01]"), ("SKIP", PATTERN_COMMAWSP)]
 flag_re = re.compile("|".join("(?P<%s>%s)" % pair for pair in flag_parse))
