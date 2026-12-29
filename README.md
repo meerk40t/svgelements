@@ -54,7 +54,7 @@ SVG is a huge spec and bleeds into a lot of areas. Many of these are supported s
 
 * Robust SVG parsing.
 * Basic SVG writing
-* SVG/CSS Lengths: `px`, `pt`, `pc`, `cm`, `mm`, `in`, `%`
+* SVG/CSS Lengths: `px`, `pt`, `pc`, `cm`, `mm`, `Q`, `in`, `%`
 * SVG/CSS Color: keyword, `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `rgb(r%,g%,b%)`, `rgba(r,g,b,a)`, `hsl(hue, s, l)`
 * SVG/CSS Matrix
      * Full matrix support. All objects have a `.transform` object with all cascading matrix operations. Including viewport.
@@ -868,7 +868,7 @@ You can just append a "z" to the polyline path though.
 
 ## CSS Length
 
-The conversion of lengths to utilizes another element `Length` It provides conversions for `mm`, `cm`, `in`, `px`, `pt`, `pc`, `%`. You can also parse an element like the string '25mm' calling Length('25mm').value(ppi=96) and get the expected results. You can also call `Length('25mm').in_inches()` which will return  25mm in inches. This can be independently useful when dealing with lengths, etc.
+The conversion of lengths to utilizes another element `Length` It provides conversions for `mm`, `cm`, `Q`, `in`, `px`, `pt`, `pc`, `%`. You can also parse an element like the string '25mm' calling Length('25mm').value(ppi=96) and get the expected results. You can also call `Length('25mm').in_inches()` which will return  25mm in inches. This can be independently useful when dealing with lengths, etc.
 
     >>> Length('25mm').in_inches()
     0.9842525

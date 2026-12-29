@@ -161,6 +161,30 @@ SVG_VALUE_CURRENT_COLOR = "currentColor"
 
 SVG_VALUE_NON_SCALING_STROKE = "non-scaling-stroke"
 
+# Attributes that can contain lengths.
+SVG_LENGTH_ATTRIBUTES = (
+    SVG_ATTR_TRANSFORM,
+    SVG_ATTR_X,
+    SVG_ATTR_Y,
+    SVG_ATTR_WIDTH,
+    SVG_ATTR_HEIGHT,
+    SVG_ATTR_RADIUS_X,
+    SVG_ATTR_RADIUS_Y,
+    SVG_ATTR_RADIUS,
+    SVG_ATTR_CENTER_X,
+    SVG_ATTR_CENTER_Y,
+    SVG_ATTR_X1,
+    SVG_ATTR_Y1,
+    SVG_ATTR_X2,
+    SVG_ATTR_Y2,
+    SVG_ATTR_DX,
+    SVG_ATTR_DY,
+    SVG_ATTR_STROKE_WIDTH,
+    SVG_ATTR_FONT_SIZE,
+    SVG_ATTR_FONT,
+    SVG_ATTR_PATTERN_TRANSFORM,
+)
+
 PATTERN_WS = r"[\s\t\n]*"
 PATTERN_COMMA = r"(?:\s*,\s*|\s+|(?=-))"
 PATTERN_COMMAWSP = r"[ ,\t\n\x09\x0A\x0C\x0D]+"
@@ -208,7 +232,8 @@ REGEX_TRANSFORM_TEMPLATE = re.compile(
     r"(?u)(%s)%s\(([^)]+)\)" % (PATTERN_TRANSFORM, PATTERN_WS)
 )
 REGEX_TRANSFORM_PARAMETER = re.compile(
-    "(%s)%s(%s)?" % (PATTERN_FLOAT, PATTERN_WS, PATTERN_TRANSFORM_UNITS)
+    "(%s)%s(%s)?" % (PATTERN_FLOAT, PATTERN_WS, PATTERN_TRANSFORM_UNITS),
+    re.IGNORECASE,
 )
 REGEX_COLOR_HEX = re.compile(r"^#?([0-9A-Fa-f]{3,8})$")
 REGEX_COLOR_RGB = re.compile(
@@ -224,6 +249,10 @@ REGEX_COLOR_HSL = re.compile(
     % (PATTERN_FLOAT, PATTERN_FLOAT, PATTERN_FLOAT, PATTERN_FLOAT)
 )
 REGEX_LENGTH = re.compile(r"(%s)([A-Za-z%%]*)" % PATTERN_FLOAT)
+REGEX_POINT_PICA_UNIT = re.compile("pt|pc", re.IGNORECASE)
+REGEX_POINT_PICA = re.compile(
+    r"(%s)%s(pt|pc)\b" % (PATTERN_FLOAT, PATTERN_WS), re.IGNORECASE
+)
 REGEX_CSS_COMMENT = re.compile(r"\/\*[\s\S]*?\*\/|\/\/.*$", re.MULTILINE)
 REGEX_CSS_STYLE = re.compile(r"([^{]+)\s*\{\s*([^}]+)\s*\}")
 REGEX_CSS_FONT = re.compile(
@@ -591,7 +620,9 @@ class Length(object):
             s = str(value)
             for m in REGEX_LENGTH.findall(s):
                 self.amount = float(m[0])
-                self.units = m[1]
+                # Units are case-insensitive. "Q" is the only one not written in lowercase.
+                units = m[1].lower()
+                self.units = "Q" if units == "q" else units
                 return
         elif len(args) == 2:
             self.amount = args[0]
@@ -876,6 +907,8 @@ class Length(object):
             return self.amount * 0.0393701
         if self.units == "cm":
             return self.amount * 0.393701
+        if self.units == "Q":
+            return self.amount * 0.0393701 / 4.0
         if self.units == "in":
             return self.amount
         return None
@@ -970,16 +1003,20 @@ class Length(object):
             if ppi is None:
                 return self
             return self.amount * ppi * 0.393701
+        if self.units == "Q":
+            if ppi is None:
+                return self
+            return self.amount * ppi * 0.0393701 / 4.0
         if self.units == "in":
             if ppi is None:
                 return self
             return self.amount * ppi
         if self.units == "px" or self.units == "":
             return self.amount
-        if self.units == "pt":
-            return self.amount * 4.0 / 3.0
-        if self.units == "pc":
-            return self.amount * 16.0
+        if self.units in ("pt", "pc"):
+            # 1in = 72pt = 6pc. Without a ppi, the CSS density is assumed.
+            pixels = float(self)
+            return pixels if ppi is None else pixels * (ppi / DEFAULT_PPI)
         if self.units == "em":
             if font_size is None:
                 return self
@@ -9135,6 +9172,18 @@ class SVG(Group):
                 # All class and attribute properties are compiled.
                 values.update(attributes)
                 values[SVG_STRUCT_ATTRIB] = attributes
+                if ppi is not None and ppi != DEFAULT_PPI:
+                    # Elements resolve pt and pc when created, before the ppi is known.
+                    for key in SVG_LENGTH_ATTRIBUTES:
+                        value = values.get(key)
+                        # The transform passed to parse() may not be a string. Searching for
+                        # the unit first is much faster, as few values contain one.
+                        if isinstance(value, str) and REGEX_POINT_PICA_UNIT.search(value):
+                            values[key] = REGEX_POINT_PICA.sub(
+                                lambda m: "%rpx"
+                                % float(Length(m[1] + m[2]).value(ppi=ppi)),
+                                value,
+                            )
                 if (
                     not parse_display_none
                     and SVG_ATTR_DISPLAY in values
