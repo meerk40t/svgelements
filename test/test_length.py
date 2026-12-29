@@ -216,3 +216,24 @@ class TestElementLength(unittest.TestCase):
                         </g></svg>''')
         path = list(SVG.parse(q, ppi=72).elements(lambda e: isinstance(e, Path)))[0]
         self.assertEqual(path, Path("M54,36h9"))
+
+    def test_length_parsed_ppi_matrix_transform(self):
+        q = io.StringIO(u'''<svg width="100" height="100"><path d="M0,0h9"/></svg>''')
+        m = SVG.parse(q, ppi=72, transform=Matrix(2, 0, 0, 2, 5, 5))
+        path = list(m.elements(lambda e: isinstance(e, Path)))[0]
+        self.assertEqual(path, Path("M5,5h18"))
+
+    def test_length_parsed_pt_ppi_float_subclass(self):
+        """The ppi may have an unusual repr, as numpy scalars do."""
+        class Scalar(float):
+            def __repr__(self):
+                return "float64(%s)" % float.__repr__(self)
+
+            def __truediv__(self, other):
+                return Scalar(float(self) / other)
+
+            def __rmul__(self, other):
+                return Scalar(other * float(self))
+
+        q = io.StringIO(u'''<svg width="72pt" height="72pt"/>''')
+        self.assertEqual(SVG.parse(q, ppi=Scalar(72)).width, 72)

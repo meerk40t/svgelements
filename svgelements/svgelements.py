@@ -247,6 +247,7 @@ REGEX_COLOR_HSL = re.compile(
     % (PATTERN_FLOAT, PATTERN_FLOAT, PATTERN_FLOAT, PATTERN_FLOAT)
 )
 REGEX_LENGTH = re.compile(r"(%s)([A-Za-z%%]*)" % PATTERN_FLOAT)
+REGEX_POINT_PICA_UNIT = re.compile("pt|pc", re.IGNORECASE)
 REGEX_POINT_PICA = re.compile(
     r"(%s)%s(pt|pc)\b" % (PATTERN_FLOAT, PATTERN_WS), re.IGNORECASE
 )
@@ -9172,10 +9173,14 @@ class SVG(Group):
                 if ppi is not None and ppi != DEFAULT_PPI:
                     # Elements resolve pt and pc when created, before the ppi is known.
                     for key in SVG_LENGTH_ATTRIBUTES:
-                        if key in values:
+                        value = values.get(key)
+                        # The transform passed to parse() may not be a string. Searching for
+                        # the unit first is much faster, as few values contain one.
+                        if isinstance(value, str) and REGEX_POINT_PICA_UNIT.search(value):
                             values[key] = REGEX_POINT_PICA.sub(
-                                lambda m: "%rpx" % Length(m[1] + m[2]).value(ppi=ppi),
-                                str(values[key]),
+                                lambda m: "%rpx"
+                                % float(Length(m[1] + m[2]).value(ppi=ppi)),
+                                value,
                             )
                 if (
                     not parse_display_none
