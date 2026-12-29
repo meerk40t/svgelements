@@ -221,7 +221,8 @@ class TestElementLength(unittest.TestCase):
         q = io.StringIO(u'''<svg width="100" height="100"><path d="M0,0h9"/></svg>''')
         m = SVG.parse(q, ppi=72, transform=Matrix(2, 0, 0, 2, 5, 5))
         path = list(m.elements(lambda e: isinstance(e, Path)))[0]
-        self.assertEqual(path, Path("M5,5h18"))
+        self.assertEqual(path.bbox(), (5, 5, 23, 5))
+        self.assertEqual(path.stroke_width, 2)
 
     def test_length_parsed_pt_ppi_float_subclass(self):
         """The ppi may have an unusual repr, as numpy scalars do."""
