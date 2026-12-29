@@ -172,3 +172,47 @@ class TestElementLength(unittest.TestCase):
         q = list(m.elements())
         self.assertEqual(q[0].width, 750)
         self.assertEqual(q[0].height, 950)
+
+    def test_length_physical_units_ppi(self):
+        """All the physical units resolve to the same length, at any ppi."""
+        for ppi in (72, 96, 300):
+            for length in ("1in", "2.54cm", "25.4mm", "101.6Q", "72pt", "6pc"):
+                self.assertAlmostEqual(Length(length).value(ppi=ppi), ppi, delta=1e-3)
+
+    def test_length_pt_pc_without_ppi(self):
+        self.assertEqual(Length("72pt").value(), 96)
+        self.assertEqual(Length("6pc").value(), 96)
+
+    def test_length_units_case_insensitive(self):
+        for a, b in (("1IN", "1in"), ("1Mm", "1mm"), ("1CM", "1cm"), ("1q", "1Q"),
+                     ("1PT", "1pt"), ("1Pc", "1pc"), ("1PX", "1px")):
+            self.assertEqual(Length(a).units, Length(b).units)
+            self.assertEqual(Length(a).value(ppi=300), Length(b).value(ppi=300))
+
+    def test_length_quarter_millimeter(self):
+        self.assertEqual(Length("4Q"), Length("1mm"))
+        self.assertAlmostEqual(Length("4Q").to_mm().amount, 1, delta=1e-5)
+
+    def test_length_transform_units_ppi(self):
+        for length in ("1in", "101.6Q", "101.6q"):
+            m = Matrix("translate(%s, 0)" % length)
+            m.render(ppi=72)
+            self.assertAlmostEqual(m.value_trans_x(), 72, delta=1e-3)
+
+    def test_length_parsed_pt_ppi(self):
+        q = io.StringIO(u'''<svg width="72pt" height="6pc">
+                        <rect x="36pt" y="3pc" width="18pt" height="1.5pc" stroke-width="1pt"/>
+                        </svg>''')
+        m = SVG.parse(q, ppi=72)
+        rect = list(m.elements())[1]
+        self.assertEqual((m.width, m.height), (72, 72))
+        self.assertEqual((rect.x, rect.y, rect.width, rect.height), (36, 36, 18, 18))
+        self.assertEqual(rect.stroke_width, 1)
+
+    def test_length_parsed_pt_transform_ppi(self):
+        q = io.StringIO(u'''<svg width="144" height="144" viewBox="10 10 144 144">
+                        <g transform="translate(36pt, 3PC)">
+                        <g style="transform:translate(18pt, 0)"><path d="M10,10h9"/></g>
+                        </g></svg>''')
+        path = list(SVG.parse(q, ppi=72).elements(lambda e: isinstance(e, Path)))[0]
+        self.assertEqual(path, Path("M54,36h9"))
