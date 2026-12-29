@@ -237,3 +237,10 @@ class TestElementLength(unittest.TestCase):
 
         q = io.StringIO(u'''<svg width="72pt" height="72pt"/>''')
         self.assertEqual(SVG.parse(q, ppi=Scalar(72)).width, 72)
+
+    def test_length_parsed_pt_font_ppi(self):
+        """The font shorthand and font-size agree."""
+        for style in ("font: 12pt serif", "font: italic 12PT/14pt serif", "font-size: 12pt"):
+            q = io.StringIO(u'''<svg><text style="%s">a</text></svg>''' % style)
+            text = list(SVG.parse(q, ppi=72).elements(lambda e: isinstance(e, Text)))[0]
+            self.assertEqual(text.font_size, 12)
