@@ -29,34 +29,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-20.04, ubuntu-latest, macos-11]
-        python-version: ['3.9', '3.11']
+        os: [ubuntu-latest, macos-latest]
+        python-version: ['3.10', '3.12', '3.14']
         experimental: [false]
         include:
-          - os: ubuntu-20.04
-            python-version: 3.6
-          - os: macos-11
-            python-version: 3.6
+          # The oldest version available on the current runners.
+          - os: ubuntu-22.04
+            python-version: '3.7'
+            experimental: false
 
     steps:
 
     - name: Checkout ${{ github.ref }}
-      uses: actions/checkout@v2
+      uses: actions/checkout@v7
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
-
-    - name: Get detailed Python version
-      id: full-python-version
-      run: echo ::set-output name=version::$(python -c "import sys; print('-'.join(str(v) for v in sys.version_info))")
-
-    - name: Python Cache - ${{ matrix.os }}-python-${{ steps.full-python-version.outputs.version }}
-      uses: actions/cache@v2
-      with:
-        path: ${{ env.pythonLocation }}
-        key: new-${{ matrix.os }}-python-${{ steps.full-python-version.outputs.version }}
 
     - name: Install Python dependencies
       run: |
